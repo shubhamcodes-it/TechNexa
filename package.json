@@ -1,0 +1,14 @@
+{
+  "name": "technexa-firebase",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "preview": "npm --prefix frontend run preview",
+    "seed": "node scripts/seed.mjs",
+    "set-admin": "node scripts/set-admin.mjs",
+    "deploy": "npx firebase-tools deploy --only hosting,firestore:rules,firestore:indexes"
+  },
+  "dependencies": { "dotenv": "^16.5.0", "firebase-admin": "^14.7.0" }
+}

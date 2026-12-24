@@ -1,0 +1,17 @@
+{
+  "indexes": [
+    { "collectionGroup": "jobs", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
+    { "collectionGroup": "jobs", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "recruiterId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
+    { "collectionGroup": "applications", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "candidateId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
+    { "collectionGroup": "applications", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "recruiterId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
+    { "collectionGroup": "applications", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "candidateId", "order": "ASCENDING" }, { "fieldPath": "resumeId", "order": "ASCENDING" }] },
+    { "collectionGroup": "applications", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "recruiterId", "order": "ASCENDING" }, { "fieldPath": "jobId", "order": "ASCENDING" }] },
+    { "collectionGroup": "notifications", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
+    { "collectionGroup": "notifications", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "readAt", "order": "ASCENDING" }] },
+    { "collectionGroup": "savedJobs", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
+    { "collectionGroup": "resumes", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "ownerId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
+    { "collectionGroup": "jobs", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "slug", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }] },
+    { "collectionGroup": "companies", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "recruiterId", "order": "ASCENDING" }, { "fieldPath": "name", "order": "ASCENDING" }] }
+  ],
+  "fieldOverrides": []
+}

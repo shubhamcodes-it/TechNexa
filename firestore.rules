@@ -1,0 +1,152 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function admin() { return signedIn() && request.auth.token.admin == true; }
+    function active() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('suspendedAt', null) == null;
+    }
+    function roleIs(role) {
+      return active() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+    function ownsCompany(companyId) {
+      return signedIn() && exists(/databases/$(database)/documents/companies/$(companyId))
+        && get(/databases/$(database)/documents/companies/$(companyId)).data.recruiterId == request.auth.uid;
+    }
+    function resumeShared(resumeId, recruiterId) {
+      return resumeId == null || (existsAfter(/databases/$(database)/documents/resumes/$(resumeId))
+        && getAfter(/databases/$(database)/documents/resumes/$(resumeId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/resumes/$(resumeId)).data.sharedWith.hasAny([recruiterId]));
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || admin());
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.data.role in ['CANDIDATE', 'RECRUITER']
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.get('suspendedAt', null) == null
+        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'phone', 'location', 'skills', 'preferredRoles', 'preferredLocations', 'experienceYears', 'suspendedAt', 'createdAt', 'updatedAt']);
+      allow update: if signedIn() && (request.auth.uid == userId || admin())
+        && (admin() || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'location', 'education', 'college', 'graduationYear', 'experienceYears', 'skills', 'preferredRoles', 'preferredLocations', 'expectedSalaryMin', 'expectedSalaryMax', 'linkedinUrl', 'githubUrl', 'portfolioUrl', 'bio', 'updatedAt'])
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.email == resource.data.email));
+      allow delete: if admin();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if admin();
+    }
+
+    match /companies/{companyId} {
+      allow read: if true;
+      allow create: if roleIs('RECRUITER') && request.resource.data.recruiterId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['name', 'slug', 'recruiterId', 'website', 'description', 'industry', 'size', 'locations', 'verified', 'createdAt', 'updatedAt'])
+        && (!request.resource.data.keys().hasAny(['verified']) || request.resource.data.verified == false);
+      allow update: if admin() || (active() && resource.data.recruiterId == request.auth.uid
+        && request.resource.data.recruiterId == resource.data.recruiterId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'slug', 'website', 'description', 'industry', 'size', 'locations', 'updatedAt']));
+      allow delete: if admin() || (active() && resource.data.recruiterId == request.auth.uid);
+    }
+
+    match /jobs/{jobId} {
+      allow read: if resource.data.status == 'PUBLISHED' || admin()
+        || (active() && resource.data.recruiterId == request.auth.uid);
+      allow create: if roleIs('RECRUITER') && request.resource.data.recruiterId == request.auth.uid
+        && ownsCompany(request.resource.data.companyId)
+        && request.resource.data.status in ['DRAFT', 'PENDING']
+        && request.resource.data.keys().hasOnly(['title', 'companyId', 'categoryId', 'description', 'responsibilities', 'skills', 'experienceLevel', 'experienceMin', 'salaryMin', 'salaryMax', 'location', 'workMode', 'employmentType', 'education', 'openings', 'status', 'slug', 'recruiterId', 'companyName', 'companySlug', 'categoryName', 'createdAt', 'updatedAt']);
+      allow update: if admin() || (active() && resource.data.recruiterId == request.auth.uid
+        && request.resource.data.recruiterId == resource.data.recruiterId
+        && ownsCompany(request.resource.data.companyId)
+        && request.resource.data.status in ['DRAFT', 'PENDING', 'CLOSED']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'companyId', 'categoryId', 'description', 'responsibilities', 'skills', 'experienceLevel', 'experienceMin', 'salaryMin', 'salaryMax', 'location', 'workMode', 'employmentType', 'education', 'openings', 'status', 'companyName', 'companySlug', 'categoryName', 'updatedAt']));
+      allow delete: if admin() || (active() && resource.data.recruiterId == request.auth.uid);
+    }
+
+    match /applications/{applicationId} {
+      allow read: if admin() || (active() && (resource.data.candidateId == request.auth.uid || resource.data.recruiterId == request.auth.uid));
+      allow create: if roleIs('CANDIDATE') && request.resource.data.candidateId == request.auth.uid
+        && request.resource.data.status == 'APPLIED'
+        && exists(/databases/$(database)/documents/jobs/$(request.resource.data.jobId))
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.status == 'PUBLISHED'
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.recruiterId == request.resource.data.recruiterId
+        && resumeShared(request.resource.data.get('resumeId', null), request.resource.data.recruiterId);
+      allow update: if admin()
+        || (active() && resource.data.candidateId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && resource.data.status in ['APPLIED', 'UNDER_REVIEW'] && request.resource.data.status == 'WITHDRAWN')
+        || (roleIs('RECRUITER') && resource.data.recruiterId == request.auth.uid
+          && request.resource.data.recruiterId == resource.data.recruiterId
+          && request.resource.data.status in ['UNDER_REVIEW', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'SELECTED', 'REJECTED']);
+      allow delete: if admin();
+    }
+
+    match /savedJobs/{saveId} {
+      allow read: if active() && resource.data.userId == request.auth.uid;
+      allow create: if roleIs('CANDIDATE') && saveId == request.auth.uid + '_' + request.resource.data.jobId
+        && request.resource.data.userId == request.auth.uid
+        && exists(/databases/$(database)/documents/jobs/$(request.resource.data.jobId))
+        && get(/databases/$(database)/documents/jobs/$(request.resource.data.jobId)).data.status == 'PUBLISHED';
+      allow delete: if active() && resource.data.userId == request.auth.uid;
+      allow update: if false;
+    }
+
+    match /resumes/{resumeId} {
+      allow read: if admin() || (active() && (resource.data.ownerId == request.auth.uid || resource.data.sharedWith.hasAny([request.auth.uid])));
+      allow create: if roleIs('CANDIDATE') && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.sizeBytes <= 5242880 && request.resource.data.chunkCount <= 14;
+      allow update: if active() && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if active() && resource.data.ownerId == request.auth.uid;
+      match /chunks/{chunkId} {
+        function parent() { return get(/databases/$(database)/documents/resumes/$(resumeId)).data; }
+        allow read: if admin() || (active() && (parent().ownerId == request.auth.uid || parent().sharedWith.hasAny([request.auth.uid])));
+        allow create, update: if active() && parent().ownerId == request.auth.uid
+          && request.resource.data.data.size() <= 800000;
+        allow delete: if active() && parent().ownerId == request.auth.uid;
+      }
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if active() && resource.data.userId == request.auth.uid;
+      allow create: if active() && (request.resource.data.userId == request.auth.uid || admin()
+        || (request.resource.data.applicationId is string
+          && exists(/databases/$(database)/documents/applications/$(request.resource.data.applicationId))
+          && get(/databases/$(database)/documents/applications/$(request.resource.data.applicationId)).data.recruiterId == request.auth.uid
+          && get(/databases/$(database)/documents/applications/$(request.resource.data.applicationId)).data.candidateId == request.resource.data.userId)
+        || (request.resource.data.applicationId is string
+          && existsAfter(/databases/$(database)/documents/applications/$(request.resource.data.applicationId))
+          && getAfter(/databases/$(database)/documents/applications/$(request.resource.data.applicationId)).data.candidateId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/applications/$(request.resource.data.applicationId)).data.recruiterId == request.resource.data.userId));
+      allow update: if active() && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt']);
+      allow delete: if active() && resource.data.userId == request.auth.uid;
+    }
+
+    match /subscriptions/{subscriptionId} {
+      allow read: if admin();
+      allow create, update: if request.resource.data.email is string
+        && request.resource.data.email.matches('^[^@]+@[^@]+\\.[^@]+$')
+        && request.resource.data.active == true;
+      allow delete: if admin();
+    }
+
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if active() && request.resource.data.userId == request.auth.uid
+        && request.resource.data.rating >= 1 && request.resource.data.rating <= 5;
+      allow update, delete: if active() && resource.data.userId == request.auth.uid;
+    }
+    match /reportedJobs/{reportId} {
+      allow read: if admin();
+      allow create: if active() && request.resource.data.userId == request.auth.uid;
+      allow update: if admin();
+      allow delete: if admin();
+    }
+    match /auditLogs/{logId} {
+      allow read, write: if admin();
+    }
+  }
+}
