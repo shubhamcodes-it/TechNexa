@@ -50,7 +50,7 @@ export function JobCard({ job, savedInitial = false, compact = false }) {
 }
 
 export function TopNav() {
-  const { user, firebaseReady } = useAuth();
+  const { user, firebaseReady, demoMode, setDemoUser } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [menu, setMenu] = useState(false);
@@ -59,7 +59,7 @@ export function TopNav() {
   const notifications = useLoad(() => user ? listNotifications(user.uid) : Promise.resolve([]), `${user?.uid || 'anon'}:${notifOpen}`);
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; localStorage.setItem('technexa_theme', dark ? 'dark' : 'light'); }, [dark]);
   const unread = (notifications.data || []).filter(n => !n.readAt).length;
-  const logout = async () => { try { await signOut(auth); navigate('/'); toast('You’re signed out.'); } catch (error) { toast(error.message, 'error'); } };
+  const logout = async () => { if (demoMode) { setDemoUser(null); navigate('/'); toast('You’re signed out of the local preview.'); return; } try { await signOut(auth); navigate('/'); toast('You’re signed out.'); } catch (error) { toast(error.message, 'error'); } };
   const gotoDashboard = user?.role === 'ADMIN' ? '/dashboard/admin' : user?.role === 'RECRUITER' ? '/dashboard/recruiter' : '/dashboard';
   return <header className="site-header"><div className="nav-shell"><Logo />
     <nav className={`main-nav ${menu ? 'nav-open' : ''}`}>
@@ -72,7 +72,7 @@ export function TopNav() {
       </div>}
       {user ? <div className="user-menu"><Link to={gotoDashboard} className="user-menu-button"><span className="mini-avatar">{(user.name || user.email || 'T').slice(0, 1).toUpperCase()}</span><span className="nav-user-name">{user.name?.split(' ')[0]}</span><ChevronDown size={14} /></Link><div className="user-menu-items"><Link to={gotoDashboard}>Dashboard</Link><button onClick={logout}>Sign out</button></div></div> : <><Link to="/login" className="nav-login">Log in</Link><Link to="/register" className="button button-primary nav-register">Get started</Link></>}
       {user?.role === 'RECRUITER' && <Link to="/dashboard/recruiter/post-job" className="button button-primary nav-post">Post a job <ArrowRight size={15} /></Link>}
-      {!firebaseReady && <span className="config-indicator" title="Firebase setup needed">Setup</span>}
+      {!firebaseReady && <span className="config-indicator" title={demoMode ? 'Sample data only' : 'Firebase setup needed'}>{demoMode ? 'Demo' : 'Setup'}</span>}
     </div>
     <button className="mobile-menu-button icon-button" onClick={() => setMenu(!menu)} aria-label="Toggle menu">{menu ? <X size={21} /> : <Menu size={21} />}</button>
   </div></header>;

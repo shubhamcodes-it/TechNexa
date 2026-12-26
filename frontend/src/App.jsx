@@ -8,6 +8,7 @@ const lazyNamed = (loader, name) => lazy(() => loader().then(module => ({ defaul
 const publicModule = () => import('./public-pages.jsx');
 const dashboardModule = () => import('./dashboard-pages.jsx');
 const AuthPage = lazyNamed(publicModule, 'AuthPage');
+const AuthPreviewPage = lazyNamed(publicModule, 'AuthPreviewPage');
 const CategoriesPage = lazyNamed(publicModule, 'CategoriesPage');
 const CompaniesPage = lazyNamed(publicModule, 'CompaniesPage');
 const CompanyDetailPage = lazyNamed(publicModule, 'CompanyDetailPage');
@@ -33,8 +34,8 @@ const SavedJobsPage = lazyNamed(dashboardModule, 'SavedJobsPage');
 const SettingsPage = lazyNamed(dashboardModule, 'SettingsPage');
 
 function Protected({ roles, children }) {
-  const { user, ready, firebaseReady } = useAuth(); const location = useLocation();
-  if (!firebaseReady) return <FirebaseSetup />;
+  const { user, ready, firebaseReady, demoMode } = useAuth(); const location = useLocation();
+  if (!firebaseReady && !demoMode) return <FirebaseSetup />;
   if (!ready) return <div className="route-loading"><Loading label="Opening your workspace…" /></div>;
   if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   if (user.suspendedAt && user.role !== 'ADMIN') return <div className="route-loading"><div className="suspension-card"><ShieldCheck size={26} /><h2>Account temporarily unavailable</h2><p>Please contact TechNexa support if you need help accessing your account.</p></div></div>;
@@ -52,8 +53,8 @@ function AppRoutes() {
     <Route path="/categories" element={<CategoriesPage />} />
     <Route path="/companies" element={<CompaniesPage />} />
     <Route path="/companies/:slug" element={<CompanyDetailPage />} />
-    <Route path="/login" element={<AuthPage mode="login" />} />
-    <Route path="/register" element={<AuthPage mode="register" />} />
+    <Route path="/login" element={import.meta.env.VITE_DEMO_MODE === 'true' ? <AuthPreviewPage mode="login" /> : <AuthPage mode="login" />} />
+    <Route path="/register" element={import.meta.env.VITE_DEMO_MODE === 'true' ? <AuthPreviewPage mode="register" /> : <AuthPage mode="register" />} />
     <Route path="/about" element={<InfoPage kind="about" />} />
     <Route path="/contact" element={<InfoPage kind="contact" />} />
     <Route path="/privacy" element={<InfoPage kind="privacy" />} />

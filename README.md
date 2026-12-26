@@ -23,6 +23,8 @@ TechNexa is a responsive IT career platform built with React, Vite, Firebase Aut
 
 For local email/password sign-in, add `localhost` to Firebase Authentication’s authorized domains if it is not already listed.
 
+To preview the login, signup, and candidate dashboard without a Firebase project, set `VITE_DEMO_MODE=true` in `frontend/.env.local`. The preview uses sample data and does not save accounts or changes to Firebase. Set it back to `false` when you connect a Firebase project.
+
 ## Firestore and sample content
 
 Deploy the included rules and indexes before using the app:

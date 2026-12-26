@@ -3,6 +3,8 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { onSnapshot, doc } from 'firebase/firestore';
 import { auth, db, firebaseReady } from './firebase';
 
+const demoMode = import.meta.env.VITE_DEMO_MODE === 'true';
+
 const AuthContext = createContext(null);
 const ToastContext = createContext(() => {});
 export function AuthProvider({ children }) {
@@ -28,7 +30,7 @@ export function AuthProvider({ children }) {
     });
     return () => { stopAuth(); if (stopProfile) stopProfile(); };
   }, []);
-  const value = useMemo(() => ({ user, ready, firebaseReady }), [user, ready]);
+  const value = useMemo(() => ({ user, ready, firebaseReady, demoMode, setDemoUser: setUser }), [user, ready]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 export const useAuth = () => useContext(AuthContext);
@@ -50,6 +52,21 @@ export function useLoad(loader, key = '') {
   useEffect(() => {
     let live = true;
     setState(current => ({ ...current, loading: true, error: null }));
+    if (demoMode) {
+      const data = key === 'local-demo-candidate' ? {
+        applications: [
+          { id: 'demo-app-1', jobId: 'northstar-product-engineer', jobTitle: 'Product Engineer', companyName: 'Northstar Labs', status: 'UNDER_REVIEW', createdAt: '2026-12-18' },
+          { id: 'demo-app-2', jobId: 'orbit-frontend-engineer', jobTitle: 'Senior Frontend Engineer', companyName: 'Orbit Health', status: 'SHORTLISTED', createdAt: '2026-12-12' },
+          { id: 'demo-app-3', jobId: 'verdant-ui-engineer', jobTitle: 'UI Engineer', companyName: 'Verdant Systems', status: 'INTERVIEW_SCHEDULED', createdAt: '2026-12-08' },
+        ],
+        saved: [{ id: 'saved-1' }, { id: 'saved-2' }, { id: 'saved-3' }],
+        resumes: [{ id: 'resume-1', filename: 'Avery_Chen_Resume.pdf' }],
+        recommended: [],
+        stats: { total: 4, review: 2, shortlisted: 1, interviews: 1 },
+      } : [];
+      setState({ data, loading: false, error: null });
+      return () => { live = false; };
+    }
     Promise.resolve().then(loader).then(data => { if (live) setState({ data, loading: false, error: null }); }).catch(error => { if (live) setState({ data: null, loading: false, error }); });
     return () => { live = false; };
   }, [key, version]);
